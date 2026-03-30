@@ -68,7 +68,9 @@ class TestBuildLocalPackagePip:
             if os.name == "nt":
                 python_interp = str(venv_path / "Scripts" / "python.exe")
                 # Windows venv sometimes needs pip upgraded or installed
-                subprocess.run([python_interp, "-m", "pip", "install", "--upgrade", "pip"], check=False)
+                subprocess.run(
+                    [python_interp, "-m", "pip", "install", "--upgrade", "pip"], check=False
+                )
             else:
                 python_interp = str(venv_path / "bin" / "python")
 
@@ -98,3 +100,36 @@ version = "0.1.0"
 
             # Verify installation
             assert (target_dir / "test_pkg.py").exists()
+
+    def test_failed_build_captures_output(self):
+        """Verify that failed builds capture and report stdout/stderr."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            # Setup: Create standard virtualenv (has pip)
+            venv_path = Path(tmpdir) / "venv"
+            subprocess.run(["python", "-m", "venv", str(venv_path)], check=True)
+
+            if os.name == "nt":
+                python_interp = str(venv_path / "Scripts" / "python.exe")
+            else:
+                python_interp = str(venv_path / "bin" / "python")
+
+            # Ensure setuptools is available for setup.py build
+            subprocess.run([python_interp, "-m", "pip", "install", "setuptools"], check=True)
+
+            # Create a broken local package (invalid syntax in setup.py)
+            pkg_dir = Path(tmpdir) / "broken_pkg"
+            pkg_dir.mkdir()
+            (pkg_dir / "setup.py").write_text(
+                "import setuptools; raise Exception('Build failed manually!')"
+            )
+
+            from dagster_cloud_cli.core.pex_builder.source import _build_local_package
+
+            with pytest.raises(Exception) as exc_info:
+                _build_local_package(str(pkg_dir), str(Path(tmpdir) / "build"), python_interp)
+
+            error_msg = exc_info.value.message
+            assert "Package installation failed" in error_msg
+            assert "Build failed manually!" in error_msg
+            assert "Stdout: " in error_msg
+            assert "Stderr: " in error_msg

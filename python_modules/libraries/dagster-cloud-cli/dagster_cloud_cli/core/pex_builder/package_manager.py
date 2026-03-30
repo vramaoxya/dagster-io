@@ -11,7 +11,6 @@ class PackageManagerError(Exception):
 class PackageManager:
     name: str
     executable: str
-    install_cmd: list[str]  # Base command before args
     
     def build_install_command(
         self, 
@@ -51,7 +50,6 @@ def detect_package_manager(python_interpreter: str) -> PackageManager:
         return PackageManager(
             name="pip",
             executable=python_interpreter,
-            install_cmd=[python_interpreter, "-m", "pip"]
         )
     
     # Test 2: Is uv available in PATH?
@@ -68,7 +66,6 @@ def detect_package_manager(python_interpreter: str) -> PackageManager:
             return PackageManager(
                 name="uv",
                 executable=uv_path,
-                install_cmd=[uv_path, "pip"]
             )
     
     # Failure: Neither available
