@@ -19,7 +19,7 @@ class TestBuildLocalPackageUV:
             # Setup: Create uv virtualenv (no pip)
             venv_path = Path(tmpdir) / "venv"
             # Use current python if 3.12 is not available
-            subprocess.run(["uv", "venv", str(venv_path)], check=True)
+            subprocess.run(["uv", "venv", "--no-pip", str(venv_path)], check=True)
 
             if os.name == "nt":
                 python_interp = str(venv_path / "Scripts" / "python.exe")
