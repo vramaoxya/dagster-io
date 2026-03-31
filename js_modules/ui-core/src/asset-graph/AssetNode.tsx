@@ -42,6 +42,33 @@ interface Props2025 {
   onChangeAssetSelection?: (selection: string) => void;
 }
 
+const getCustomBackgroundForAsset = (tags?: {key: string; value: string}[]): string | undefined => {
+  const uiColorTag = tags?.find((t) => t.key === 'dagster/ui_color');
+  if (!uiColorTag) {
+    return undefined;
+  }
+  switch (uiColorTag.value.toLowerCase()) {
+    case 'red':
+      return Colors.backgroundRed();
+    case 'yellow':
+      return Colors.backgroundYellow();
+    case 'green':
+      return Colors.backgroundGreen();
+    case 'blue':
+      return Colors.backgroundBlue();
+    case 'olive':
+      return Colors.backgroundOlive();
+    case 'cyan':
+      return Colors.backgroundCyan();
+    case 'lime':
+      return Colors.backgroundLime();
+    case 'gray':
+      return Colors.backgroundGray();
+    default:
+      return undefined;
+  }
+};
+
 export const ASSET_NODE_HOVER_EXPAND_HEIGHT = 3;
 
 export const AssetNode = React.memo((props: Props2025) => {
@@ -85,8 +112,15 @@ export const AssetNodeWithLiveData = ({
       ) : (
         <div style={{minHeight: ASSET_NODE_HOVER_EXPAND_HEIGHT}} />
       )}
-      <AssetNodeBox $selected={selected} $isMaterializable={definition.isMaterializable}>
-        <AssetNameRow definition={definition} />
+      <AssetNodeBox
+        $selected={selected}
+        $isMaterializable={definition.isMaterializable}
+        $customBackground={getCustomBackgroundForAsset(definition.tags)}
+      >
+        <AssetNameRow
+          definition={definition}
+          $customBackground={getCustomBackgroundForAsset(definition.tags)}
+        />
         {facets.has(AssetNodeFacet.Description) && (
           <AssetNodeRow label={null}>
             {definition.description ? (
@@ -434,12 +468,21 @@ export const AutomationConditionEvaluationLink = ({
   );
 };
 
-export const AssetNameRow = ({definition}: {definition: AssetNodeFragment}) => {
+export const AssetNameRow = ({
+  definition,
+  $customBackground,
+}: {
+  definition: AssetNodeFragment;
+  $customBackground?: string;
+}) => {
   // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
   const displayName = definition.assetKey.path[definition.assetKey.path.length - 1]!;
 
   return (
-    <AssetName $isMaterializable={definition.isMaterializable}>
+    <AssetName
+      $isMaterializable={definition.isMaterializable}
+      $customBackground={$customBackground}
+    >
       <span style={{marginTop: 1}}>
         <Icon name={definition.isMaterializable ? 'asset' : 'source_asset'} />
       </span>
@@ -528,6 +571,8 @@ export const AssetNodeMinimalWithHealth = ({
     return statusToIconAndColor[health?.assetHealth ?? 'undefined'];
   }, [health, isMaterializing]);
 
+  const customBackground = getCustomBackgroundForAsset(definition.tags);
+
   // old design
   let paddingTop = height / 2 - 52;
   let nodeHeight = 86;
@@ -554,7 +599,7 @@ export const AssetNodeMinimalWithHealth = ({
         <MinimalAssetNodeBox
           $selected={selected}
           $isMaterializable={isMaterializable}
-          $background={backgroundColor}
+          $background={customBackground ?? backgroundColor}
           $border={borderColor}
           $inProgress={!!inProgressRuns}
           $isQueued={!!queuedRuns}
@@ -583,6 +628,7 @@ export const AssetNodeMinimalWithoutHealth = ({
   const {liveData} = useAssetLiveData(assetKey);
 
   const {border, background} = buildAssetNodeStatusContent({assetKey, definition, liveData});
+  const customBackground = getCustomBackgroundForAsset(definition.tags);
   // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
   const displayName = assetKey.path[assetKey.path.length - 1]!;
 
@@ -618,7 +664,7 @@ export const AssetNodeMinimalWithoutHealth = ({
         <MinimalAssetNodeBox
           $selected={selected}
           $isMaterializable={isMaterializable}
-          $background={background}
+          $background={customBackground ?? background}
           $border={border}
           $inProgress={!!inProgressRuns}
           $isQueued={!!queuedRuns}
@@ -698,6 +744,7 @@ export const AssetNodeBox = styled.div<{
   $isMaterializable: boolean;
   $selected: boolean;
   $noScale?: boolean;
+  $customBackground?: string;
 }>`
   ${(p) =>
     !p.$isMaterializable
@@ -707,7 +754,7 @@ export const AssetNodeBox = styled.div<{
         }`};
   ${(p) => p.$selected && `outline: 2px solid ${Colors.lineageNodeBorderSelected()}`};
 
-  background: ${Colors.backgroundDefault()};
+  background: ${(p) => p.$customBackground || Colors.backgroundDefault()};
   border-radius: 10px;
   position: relative;
   margin: ${ASSET_NODE_VERTICAL_MARGIN}px 0;
@@ -750,12 +797,13 @@ const NameTooltipStyleSource = JSON.stringify({
   border: `none`,
 });
 
-const AssetName = styled.div<{$isMaterializable: boolean}>`
+const AssetName = styled.div<{$isMaterializable: boolean; $customBackground?: string}>`
   ${NameCSS};
   display: flex;
   gap: 4px;
   background: ${(p) =>
-    p.$isMaterializable ? Colors.lineageNodeBackground() : Colors.backgroundLight()};
+    p.$customBackground ||
+    (p.$isMaterializable ? Colors.lineageNodeBackground() : Colors.backgroundLight())};
   border-top-left-radius: 8px;
   border-top-right-radius: 8px;
 `;
